@@ -1868,6 +1868,18 @@ class TestBoxIou(TestIouBase):
     def test_iou_batch(self, fmt):
         self._run_batch_test(partial(ops.box_iou, fmt=fmt))
 
+    def test_iou_float16_xywh_large_coords(self):
+        # 2048 + 1 overflows float16, which previously made a box have IoU 0 with itself.
+        box = torch.tensor([[2048, 0, 1, 1]], dtype=torch.float16)
+        iou = ops.box_iou(box, box, fmt="xywh")
+        torch.testing.assert_close(iou, torch.ones((1, 1), dtype=iou.dtype))
+
+    def test_iou_uint8_disjoint_boxes(self):
+        a = torch.tensor([[0, 0, 1, 1]], dtype=torch.uint8)
+        b = torch.tensor([[2, 2, 3, 3]], dtype=torch.uint8)
+        iou = ops.box_iou(a, b)
+        torch.testing.assert_close(iou, torch.zeros((1, 1), dtype=iou.dtype))
+
 
 class TestGeneralizedBoxIou(TestIouBase):
     int_expected = [[1.0, 0.25, -0.7778], [0.25, 1.0, -0.8611], [-0.7778, -0.8611, 1.0], [0.0625, 0.25, -0.8819]]
@@ -1892,6 +1904,13 @@ class TestGeneralizedBoxIou(TestIouBase):
 
     def test_iou_batch(self):
         self._run_batch_test(ops.generalized_box_iou)
+
+    def test_iou_uint8_disjoint_boxes(self):
+        a = torch.tensor([[0, 0, 1, 1]], dtype=torch.uint8)
+        b = torch.tensor([[2, 2, 3, 3]], dtype=torch.uint8)
+        giou = ops.generalized_box_iou(a, b)
+        expected = torch.tensor([[-7.0 / 9.0]], dtype=giou.dtype)
+        torch.testing.assert_close(giou, expected, atol=1e-4, rtol=0.0)
 
 
 class TestDistanceBoxIoU(TestIouBase):
