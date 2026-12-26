@@ -51,6 +51,15 @@ def nms(boxes: Tensor, scores: Tensor, iou_threshold: float) -> Tensor:
             scores.int_repr(),
             iou_threshold,
         )
+    # CPU kernels require matching float32/float64 dtypes, while CUDA/MPS accept
+    # mixed boxes/scores dtypes and float16 boxes. Align CPU inputs so batched_nms
+    # and nms behave the same across devices.
+    if not torch.jit.is_scripting() and boxes.device.type == "cpu":
+        if scores.dtype != boxes.dtype:
+            scores = scores.to(dtype=boxes.dtype)
+        if boxes.dtype in (torch.float16, torch.bfloat16):
+            boxes = boxes.to(dtype=torch.float32)
+            scores = scores.to(dtype=torch.float32)
     return torch.ops.torchvision.nms(boxes, scores, iou_threshold)
 
 

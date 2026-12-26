@@ -1163,6 +1163,29 @@ class TestNMS:
         empty = torch.empty((0,), dtype=torch.int64)
         torch.testing.assert_close(empty, ops.batched_nms(empty, None, None, None))
 
+    def test_nms_and_batched_nms_mixed_dtypes_cpu(self):
+        boxes = torch.tensor(
+            [[0.0, 0.0, 10.0, 10.0], [1.0, 1.0, 11.0, 11.0], [20.0, 20.0, 30.0, 30.0]],
+            dtype=torch.float32,
+        )
+        scores_f16 = torch.tensor([0.9, 0.8, 0.7], dtype=torch.float16)
+        scores_f32 = scores_f16.float()
+        idxs = torch.zeros(3, dtype=torch.int64)
+
+        keep_nms = ops.nms(boxes, scores_f16, 0.5)
+        keep_nms_matched = ops.nms(boxes, scores_f32, 0.5)
+        torch.testing.assert_close(keep_nms, keep_nms_matched)
+
+        keep_batched = ops.batched_nms(boxes, scores_f16, idxs, 0.5)
+        keep_batched_matched = ops.batched_nms(boxes, scores_f32, idxs, 0.5)
+        torch.testing.assert_close(keep_batched, keep_batched_matched)
+
+        boxes_f16 = boxes.half()
+        scores_f32 = torch.tensor([0.9, 0.8, 0.7], dtype=torch.float32)
+        keep_half = ops.batched_nms(boxes_f16, scores_f32, idxs, 0.5)
+        keep_half_matched = ops.batched_nms(boxes, scores_f32, idxs, 0.5)
+        torch.testing.assert_close(keep_half, keep_half_matched)
+
 
 optests.generate_opcheck_tests(
     testcase=TestNMS,
