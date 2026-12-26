@@ -1163,6 +1163,13 @@ class TestNMS:
         empty = torch.empty((0,), dtype=torch.int64)
         torch.testing.assert_close(empty, ops.batched_nms(empty, None, None, None))
 
+    def test_batched_nms_accepts_mixed_score_dtype_on_cpu(self):
+        boxes = torch.tensor([[0.0, 0.0, 1.0, 1.0], [0.1, 0.1, 1.1, 1.1]])
+        scores = torch.tensor([0.9, 0.8], dtype=torch.float16)
+        idxs = torch.tensor([0, 0])
+        keep = ops.batched_nms(boxes, scores, idxs, 0.5)
+        torch.testing.assert_close(keep, torch.tensor([0]))
+
 
 optests.generate_opcheck_tests(
     testcase=TestNMS,

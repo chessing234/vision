@@ -102,6 +102,8 @@ def _batched_nms_coordinate_trick(
     # from different classes do not overlap
     if boxes.numel() == 0:
         return torch.empty((0,), dtype=torch.int64, device=boxes.device)
+    if scores.dtype != boxes.dtype:
+        scores = scores.to(dtype=boxes.dtype)
     max_coordinate = boxes.max()
     offsets = idxs.to(boxes) * (max_coordinate + torch.tensor(1).to(boxes))
     boxes_for_nms = boxes + offsets[:, None]
@@ -117,6 +119,8 @@ def _batched_nms_vanilla(
     iou_threshold: float,
 ) -> Tensor:
     # Based on Detectron2 implementation, just manually call nms() on each class independently
+    if scores.dtype != boxes.dtype:
+        scores = scores.to(dtype=boxes.dtype)
     keep_mask = torch.zeros_like(scores, dtype=torch.bool)
     for class_id in torch.unique(idxs):
         curr_indices = torch.where(idxs == class_id)[0]
