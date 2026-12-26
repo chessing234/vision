@@ -1868,6 +1868,13 @@ class TestBoxIou(TestIouBase):
     def test_iou_batch(self, fmt):
         self._run_batch_test(partial(ops.box_iou, fmt=fmt))
 
+    def test_iou_half_and_uint8_do_not_overflow(self):
+        box = torch.tensor([[2048, 0, 1, 1]], dtype=torch.float16)
+        self.assertEqual(ops.box_iou(box, box, fmt="xywh").item(), 1.0)
+        a = torch.tensor([[0, 0, 1, 1]], dtype=torch.uint8)
+        b = torch.tensor([[2, 2, 3, 3]], dtype=torch.uint8)
+        self.assertEqual(ops.box_iou(a, b).item(), 0.0)
+
 
 class TestGeneralizedBoxIou(TestIouBase):
     int_expected = [[1.0, 0.25, -0.7778], [0.25, 1.0, -0.8611], [-0.7778, -0.8611, 1.0], [0.0625, 0.25, -0.8819]]

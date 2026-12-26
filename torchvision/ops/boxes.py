@@ -312,6 +312,11 @@ def box_area(boxes: Tensor, fmt: str = "xyxy") -> Tensor:
 # implementation from https://github.com/kuangliu/torchcv/blob/master/torchcv/utils/box.py
 # with slight modifications
 def _box_inter_union(boxes1: Tensor, boxes2: Tensor, fmt: str = "xyxy") -> tuple[Tensor, Tensor]:
+    # Upcast before the corner arithmetic. float16 addition can round a
+    # one-pixel box back onto itself, and uint8 subtraction wraps to a
+    # large unsigned difference for disjoint boxes.
+    boxes1 = _upcast(boxes1)
+    boxes2 = _upcast(boxes2)
     area1 = box_area(boxes1, fmt=fmt)
     area2 = box_area(boxes2, fmt=fmt)
 
