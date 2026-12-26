@@ -154,6 +154,24 @@ class TestModelsDetectionNegativeSamples:
         assert_equal(loss_dict["bbox_regression"], torch.tensor(0.0))
         assert_equal(loss_dict["bbox_ctrness"], torch.tensor(0.0))
 
+    def test_fcos_matches_smallest_box_regardless_of_target_order(self):
+        backbone = torch.nn.Conv2d(3, 32, 1)
+        backbone.out_channels = 32
+        model = torchvision.models.detection.FCOS(backbone, num_classes=2)
+        anchors = [torch.tensor([[4.0, 4.0, 12.0, 12.0]])]
+        boxes = torch.tensor([[7.0, 7.0, 9.0, 9.0], [7.5, 7.5, 8.5, 8.5]])
+        outputs = {
+            "cls_logits": torch.zeros(1, 1, 2),
+            "bbox_regression": torch.full((1, 1, 4), 0.5 / 8),
+            "bbox_ctrness": torch.zeros(1, 1, 1),
+        }
+        losses = []
+        for order in (boxes, boxes.flip(0)):
+            targets = [{"boxes": order, "labels": torch.ones(2, dtype=torch.int64)}]
+            losses.append(model.compute_loss(targets, outputs, anchors, [1])["bbox_regression"])
+        torch.testing.assert_close(losses[0], losses[1])
+        torch.testing.assert_close(losses[0], torch.tensor(0.0), atol=1e-5, rtol=0.0)
+
     def test_forward_negative_sample_ssd(self):
         model = torchvision.models.detection.ssd300_vgg16(weights=None, weights_backbone=None, num_classes=2)
 
